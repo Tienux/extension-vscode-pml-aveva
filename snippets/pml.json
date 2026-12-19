@@ -1,0 +1,210 @@
+{
+  "Define method": {
+    "prefix": "definemethod",
+    "description": "Méthode avec en-tête (define method … endmethod)",
+    "body": [
+      "--------------------------------------------------------------------------------------",
+      "--",
+      "-- Method:      .${1:name}",
+      "--",
+      "-- Description: TODO",
+      "--",
+      "--------------------------------------------------------------------------------------",
+      "define method .${1}(${2})",
+      "\t$0",
+      "endmethod"
+    ]
+  },
+  "Define object": {
+    "prefix": "defineobject",
+    "description": "Objet (define object … endobject)",
+    "body": [
+      "define object ${1:NAME}",
+      "\t$0",
+      "endobject"
+    ]
+  },
+  "Define function": {
+    "prefix": "definefunction",
+    "description": "Fonction globale avec en-tête (define function … endfunction)",
+    "body": [
+      "--------------------------------------------------------------------------------------",
+      "--",
+      "-- Function:    !!${1:name}",
+      "--",
+      "-- Description: TODO",
+      "--",
+      "--------------------------------------------------------------------------------------",
+      "define function !!${1}(${2})",
+      "\t$0",
+      "endfunction"
+    ]
+  },
+  "Define form": {
+    "prefix": "setupform",
+    "description": "Formulaire complet (setup form + init)",
+    "body": [
+      "setup form !!${1:name} ${2|dialog,main,document,blockingdialog|}",
+      "\ttitle '${3:Titre}'",
+      "\t!this.initcall = |!this.init()|",
+      "",
+      "\t$0",
+      "",
+      "exit",
+      "",
+      "--------------------------------------------------------------------------------------",
+      "--",
+      "-- Method:      .init",
+      "--",
+      "-- Description: Initialisation Method",
+      "--",
+      "--------------------------------------------------------------------------------------",
+      "define method .init()",
+      "endmethod"
+    ]
+  },
+  "Define member": {
+    "prefix": "member",
+    "description": "Membre d'objet ou de formulaire",
+    "body": [
+      "member .${1:name} is ${2|string,real,boolean,array,dbref|}"
+    ]
+  },
+  "If": {
+    "prefix": "if",
+    "description": "if … endif",
+    "body": [
+      "if (${1:condition}) then",
+      "\t$0",
+      "endif"
+    ]
+  },
+  "If else": {
+    "prefix": "ifelse",
+    "description": "if … else … endif",
+    "body": [
+      "if (${1:condition}) then",
+      "\t$2",
+      "else",
+      "\t$0",
+      "endif"
+    ]
+  },
+  "Do from-to": {
+    "prefix": "dofrom",
+    "description": "Boucle do from … to …",
+    "body": [
+      "do !${1:i} from ${2:1} to ${3:10}",
+      "\t$0",
+      "enddo"
+    ]
+  },
+  "Do values": {
+    "prefix": "dovalues",
+    "description": "Boucle sur les valeurs d'un tableau",
+    "body": [
+      "do !${1:item} values !${2:array}",
+      "\t$0",
+      "enddo"
+    ]
+  },
+  "Do index": {
+    "prefix": "doindex",
+    "description": "Boucle sur les index d'un tableau",
+    "body": [
+      "do !${1:i} index !${2:array}",
+      "\t$0",
+      "enddo"
+    ]
+  },
+  "Skip if": {
+    "prefix": "skipif",
+    "description": "skip if (passe à l'itération suivante)",
+    "body": [
+      "skip if (${1:condition})"
+    ]
+  },
+  "Break if": {
+    "prefix": "breakif",
+    "description": "break if (sort de la boucle)",
+    "body": [
+      "break if (${1:condition})"
+    ]
+  },
+  "Handle any": {
+    "prefix": "handle",
+    "description": "handle any … endhandle",
+    "body": [
+      "handle any",
+      "\t$0",
+      "endhandle"
+    ]
+  },
+  "Handle specific": {
+    "prefix": "handle",
+    "description": "handle specific … endhandle",
+    "body": [
+      "handle (${1:condition})",
+      "\t$0",
+      "endhandle"
+    ]
+  },
+  "New object": {
+    "prefix": "newobject",
+    "description": "Instancier un objet : !var = object TYPE()",
+    "body": [
+      "!${1:var} = object ${2:TYPE}(${3})"
+    ]
+  },
+  "Gadget frame": {
+    "prefix": "gadgetframe",
+    "description": "Frame + exit",
+    "body": [
+      "frame .${1:name} |${2:Titre}| width ${3:50} height ${4:5}",
+      "\t$0",
+      "exit"
+    ]
+  },
+  "Gadget button": {
+    "prefix": "gadgetbutton",
+    "description": "Bouton avec callback",
+    "body": [
+      "button .${1:name} |${2:Texte}| callback |!this.${3:action}()|"
+    ]
+  },
+  "Gadget text": {
+    "prefix": "gadgettext",
+    "description": "Champ de saisie typé",
+    "body": [
+      "text .${1:name} '${2:Label}' width ${3:15} is ${4|STRING,REAL,BOOLEAN,ARRAY,DBREF|}"
+    ]
+  },
+  "Gadget toggle": {
+    "prefix": "gadgettoggle",
+    "description": "Case à cocher avec callback",
+    "body": [
+      "toggle .${1:name} |${2:Texte}| callback |!this.${3:action}()|"
+    ]
+  },
+  "Gadget option": {
+    "prefix": "gadgetoption",
+    "description": "Liste déroulante avec callback",
+    "body": [
+      "option .${1:name} |${2:Texte}| width ${3:15} callback |!this.${4:action}()|"
+    ]
+  },
+  "Gadget list": {
+    "prefix": "gadgetlist",
+    "description": "Liste",
+    "body": [
+      "list .${1:name} |${2:Texte}| width ${3:20} height ${4:8}"
+    ]
+  },
+  "Gadget paragraph": {
+    "prefix": "gadgetparagraph",
+    "description": "Paragraphe (texte affiché)",
+    "body": [
+      "paragraph .${1:name} text |${2:Texte}| width ${3:20}"
+    ]
+  }
+}

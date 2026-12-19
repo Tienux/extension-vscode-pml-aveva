@@ -1,0 +1,78 @@
+{
+  "comments": {
+    "lineComment": "--",
+    "blockComment": ["$(", "$)"]
+  },
+  "brackets": [
+    [
+      "(",
+      ")"
+    ],
+    [
+      "[",
+      "]"
+    ],
+    [
+      "{",
+      "}"
+    ]
+  ],
+  "autoClosingPairs": [
+    {
+      "open": "(",
+      "close": ")"
+    },
+    {
+      "open": "[",
+      "close": "]"
+    },
+    {
+      "open": "{",
+      "close": "}"
+    },
+    {
+      "open": "'",
+      "close": "'",
+      "notIn": [
+        "string",
+        "comment"
+      ]
+    },
+    {
+      "open": "|",
+      "close": "|",
+      "notIn": [
+        "string",
+        "comment"
+      ]
+    }
+  ],
+  "surroundingPairs": [
+    [
+      "(",
+      ")"
+    ],
+    [
+      "[",
+      "]"
+    ],
+    [
+      "{",
+      "}"
+    ],
+    [
+      "'",
+      "'"
+    ],
+    [
+      "|",
+      "|"
+    ]
+  ],
+  "wordPattern": "!{0,2}[A-Za-z_]\\w*|-?\\d+(?:\\.\\d+)?",
+  "indentationRules": {
+    "increaseIndentPattern": "^\\s*(?:[dD][eE][fF][iI][nN][eE]\\s+(?:[oO][bB][jJ][eE][cC][tT]|[mM][eE][tT][hH][oO][dD]|[fF][uU][nN][cC][tT][iI][oO][nN])\\b|(?:[sS][eE][tT][uU][pP]|[lL][aA][yY][oO][uU][tT])\\s+[fF][oO][rR][mM]\\b|[fF][rR][aA][mM][eE]\\b|[dD][oO]\\b|(?:[hH][aA][nN][dD][lL][eE]|[eE][lL][sS][eE][hH][aA][nN][dD][lL][eE])\\b|[iI][fF]\\b.*\\b[tT][hH][eE][nN]\\b\\s*(?:(?:\\$\\*|--).*)?$|[eE][lL][sS][eE]\\s*(?:(?:\\$\\*|--).*)?$|[eE][lL][sS][eE][iI][fF]\\b.*\\b[tT][hH][eE][nN]\\b\\s*(?:(?:\\$\\*|--).*)?$)",
+    "decreaseIndentPattern": "^\\s*(?:[eE][nN][dD][oO][bB][jJ][eE][cC][tT]|[eE][nN][dD][mM][eE][tT][hH][oO][dD]|[eE][nN][dD][fF][uU][nN][cC][tT][iI][oO][nN]|[eE][nN][dD][iI][fF]|[eE][nN][dD][dD][oO]|[eE][nN][dD][hH][aA][nN][dD][lL][eE]|[eE][xX][iI][tT]|[eE][lL][sS][eE]|[eE][lL][sS][eE][iI][fF]|[eE][lL][sS][eE][hH][aA][nN][dD][lL][eE])\\b"
+  }
+}
+

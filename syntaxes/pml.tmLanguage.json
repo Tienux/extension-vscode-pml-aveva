@@ -1,0 +1,537 @@
+{
+  "$schema": "https://raw.githubusercontent.com/martinring/tmlanguage/master/tmlanguage.json",
+  "name": "PML",
+  "scopeName": "source.pml",
+  "patterns": [
+    {
+      "include": "#comments"
+    },
+    {
+      "include": "#print-line"
+    },
+    {
+      "include": "#macro-call"
+    },
+    {
+      "name": "meta.callback.pml",
+      "begin": "(?i)(?:(?<![\\w.!$])(callback)|(\\.(?:callback|initcall|okcall|cancelcall|quitcall|firstshown|killing)\\s*=))\\s*(\\|)",
+      "beginCaptures": {
+        "1": {
+          "name": "keyword.other.callback.pml"
+        },
+        "2": {
+          "name": "variable.other.property.pml"
+        },
+        "3": {
+          "name": "punctuation.definition.string.begin.pml"
+        }
+      },
+      "end": "(\\|)|$",
+      "endCaptures": {
+        "1": {
+          "name": "punctuation.definition.string.end.pml"
+        }
+      },
+      "contentName": "meta.embedded.callback.pml",
+      "patterns": [
+        {
+          "include": "$self"
+        }
+      ]
+    },
+    {
+      "name": "meta.callback.pml",
+      "begin": "(?i)(?:(?<![\\w.!$])(callback)|(\\.(?:callback|initcall|okcall|cancelcall|quitcall|firstshown|killing)\\s*=))\\s*(')",
+      "beginCaptures": {
+        "1": {
+          "name": "keyword.other.callback.pml"
+        },
+        "2": {
+          "name": "variable.other.property.pml"
+        },
+        "3": {
+          "name": "punctuation.definition.string.begin.pml"
+        }
+      },
+      "end": "(')|$",
+      "endCaptures": {
+        "1": {
+          "name": "punctuation.definition.string.end.pml"
+        }
+      },
+      "contentName": "meta.embedded.callback.pml",
+      "patterns": [
+        {
+          "include": "$self"
+        }
+      ]
+    },
+    {
+      "include": "#form-declaration"
+    },
+    {
+      "include": "#definitions"
+    },
+    {
+      "include": "#strings"
+    },
+    {
+      "include": "#variables"
+    },
+    {
+      "include": "#types"
+    },
+    {
+      "include": "#keywords"
+    },
+    {
+      "include": "#literals"
+    }
+  ],
+  "repository": {
+    "comments": {
+      "patterns": [
+        {
+          "name": "comment.block.pml",
+          "begin": "\\$\\(",
+          "end": "\\$\\)"
+        },
+        {
+          "name": "comment.line.double-dash.pml",
+          "match": "(?:^|(?<=\\s))--.*$"
+        },
+        {
+          "name": "comment.line.dollar-star.pml",
+          "match": "\\$\\*.*$"
+        }
+      ]
+    },
+    "interpolation": {
+      "patterns": [
+        {
+          "name": "variable.other.interpolation.pml",
+          "match": "\\$!!?\\w+"
+        },
+        {
+          "name": "constant.character.escape.pml",
+          "match": "\\$[A-Za-z$/]"
+        }
+      ]
+    },
+    "strings": {
+      "patterns": [
+        {
+          "name": "string.quoted.other.pipe.pml",
+          "begin": "\\|",
+          "end": "\\||$",
+          "beginCaptures": {
+            "0": {
+              "name": "punctuation.definition.string.begin.pml"
+            }
+          },
+          "endCaptures": {
+            "0": {
+              "name": "punctuation.definition.string.end.pml"
+            }
+          },
+          "patterns": [
+            {
+              "include": "#interpolation"
+            }
+          ]
+        },
+        {
+          "name": "string.quoted.single.pml",
+          "begin": "'",
+          "end": "'|$",
+          "beginCaptures": {
+            "0": {
+              "name": "punctuation.definition.string.begin.pml"
+            }
+          },
+          "endCaptures": {
+            "0": {
+              "name": "punctuation.definition.string.end.pml"
+            }
+          },
+          "patterns": [
+            {
+              "include": "#interpolation"
+            }
+          ]
+        }
+      ]
+    },
+    "print-line": {
+      "name": "meta.print.pml",
+      "begin": "(?i)^\\s*(\\$p)(?=\\s|$)",
+      "end": "$",
+      "beginCaptures": {
+        "1": {
+          "name": "keyword.other.print.pml"
+        }
+      },
+      "contentName": "string.unquoted.print.pml",
+      "patterns": [
+        {
+          "include": "#interpolation"
+        }
+      ]
+    },
+    "macro-call": {
+      "match": "(?i)^\\s*(\\$m)(\\S*)",
+      "captures": {
+        "1": {
+          "name": "keyword.other.macro-call.pml"
+        },
+        "2": {
+          "name": "string.unquoted.path.pml"
+        }
+      }
+    },
+    "form-declaration": {
+      "name": "meta.form.declaration.pml",
+      "begin": "(?i)(?<![\\w.!$])(setup|layout)\\s+(form)\\s+(!!\\w+)",
+      "end": "$",
+      "beginCaptures": {
+        "1": {
+          "name": "keyword.control.form.pml"
+        },
+        "2": {
+          "name": "storage.type.form.pml"
+        },
+        "3": {
+          "name": "entity.name.type.form.pml"
+        }
+      },
+      "patterns": [
+        {
+          "include": "#comments"
+        },
+        {
+          "include": "#strings"
+        },
+        {
+          "name": "keyword.other.form-type.pml",
+          "match": "(?i)\\b(dialog|blockingdialog|main|document|resizable|resize|dock|left|right|top|bottom|float|varchars|fixchars|autoalign|noalign)\\b"
+        }
+      ]
+    },
+    "definitions": {
+      "patterns": [
+        {
+          "match": "(?i)(?<![\\w.!$])(define)\\s+(object)\\s+(\\w+)",
+          "captures": {
+            "1": {
+              "name": "keyword.control.define.pml"
+            },
+            "2": {
+              "name": "storage.type.object.pml"
+            },
+            "3": {
+              "name": "entity.name.type.class.pml"
+            }
+          }
+        },
+        {
+          "match": "(?i)(?<![\\w.!$])(define)\\s+(method)\\s+(\\.\\w+)",
+          "captures": {
+            "1": {
+              "name": "keyword.control.define.pml"
+            },
+            "2": {
+              "name": "storage.type.method.pml"
+            },
+            "3": {
+              "name": "entity.name.function.method.pml"
+            }
+          }
+        },
+        {
+          "match": "(?i)(?<![\\w.!$])(define)\\s+(function)\\s+(!!\\w+)",
+          "captures": {
+            "1": {
+              "name": "keyword.control.define.pml"
+            },
+            "2": {
+              "name": "storage.type.function.pml"
+            },
+            "3": {
+              "name": "entity.name.function.pml"
+            }
+          }
+        },
+        {
+          "match": "(?i)(?<![\\w.!$])(member)\\s+(\\.\\w+)",
+          "captures": {
+            "1": {
+              "name": "keyword.other.member.pml"
+            },
+            "2": {
+              "name": "variable.other.property.pml"
+            }
+          }
+        },
+        {
+          "match": "(?i)(?<![\\w.!$])(container)\\s+(\\.\\w+)(?:\\s+([A-Za-z_]\\w*))?",
+          "captures": {
+            "1": {
+              "name": "storage.type.gadget.pml"
+            },
+            "2": {
+              "name": "variable.other.gadget.pml"
+            },
+            "3": {
+              "name": "entity.name.type.pml"
+            }
+          }
+        },
+        {
+          "match": "(?i)(?<![\\w.!$])(frame|para|paragraph|button|toggle|rtoggle|rgroup|option|combobox|list|text|textpane|view|slider|line|container|selector)\\s+(\\.\\w+)",
+          "captures": {
+            "1": {
+              "name": "storage.type.gadget.pml"
+            },
+            "2": {
+              "name": "variable.other.gadget.pml"
+            }
+          }
+        },
+        {
+          "match": "(?i)(?<![\\w.!$])(using)\\s+(namespace)\\b",
+          "captures": {
+            "1": {
+              "name": "keyword.other.using.pml"
+            },
+            "2": {
+              "name": "keyword.other.namespace.pml"
+            }
+          }
+        },
+        {
+          "match": "(?i)(?<![\\w.!$])(import)\\b",
+          "name": "keyword.other.import.pml"
+        }
+      ]
+    },
+    "variables": {
+      "patterns": [
+        {
+          "name": "variable.language.this.pml",
+          "match": "(?i)(?<![\\w!])!this\\b"
+        },
+        {
+          "match": "(!!\\w+)(?=\\s*\\()",
+          "captures": {
+            "1": {
+              "name": "entity.name.function.global.pml"
+            }
+          }
+        },
+        {
+          "name": "variable.other.global.pml",
+          "match": "!!\\w+"
+        },
+        {
+          "name": "variable.other.local.pml",
+          "match": "!\\w+"
+        },
+        {
+          "name": "variable.other.interpolation.pml",
+          "match": "\\$!!?\\w+"
+        },
+        {
+          "name": "variable.parameter.macro.pml",
+          "match": "\\$\\d+"
+        },
+        {
+          "name": "punctuation.separator.continuation.pml",
+          "match": "\\$\\s*$"
+        }
+      ]
+    },
+    "types": {
+      "patterns": [
+        {
+          "match": "(?i)(?<![\\w.!$])(is)\\s+(real|string|boolean|array|any|dbref|orientation|direction|position|pointvector|bore|file|datetime|gadget|form|table)\\b",
+          "captures": {
+            "1": {
+              "name": "keyword.operator.type.pml"
+            },
+            "2": {
+              "name": "storage.type.builtin.pml"
+            }
+          }
+        },
+        {
+          "match": "(?i)(?<![\\w.!$])(is)\\s+([A-Za-z_]\\w*)",
+          "captures": {
+            "1": {
+              "name": "keyword.operator.type.pml"
+            },
+            "2": {
+              "name": "entity.name.type.pml"
+            }
+          }
+        },
+        {
+          "match": "(?i)(?<![\\w.!$])(object)\\s+([A-Za-z_]\\w*)",
+          "captures": {
+            "1": {
+              "name": "keyword.other.object.pml"
+            },
+            "2": {
+              "name": "entity.name.type.pml"
+            }
+          }
+        },
+        {
+          "match": "(?i)(?<![\\w.!$])(real|string|boolean|array|any|dbref|orientation|direction|position|pointvector|bore|file|datetime|gadget|form|table)(?=\\s*\\()",
+          "name": "storage.type.builtin.pml"
+        }
+      ]
+    },
+    "keywords": {
+      "patterns": [
+        {
+          "name": "keyword.control.conditional.pml",
+          "match": "(?i)(?<![\\w.!$])(if|then|elseif|else|endif)\\b"
+        },
+        {
+          "name": "keyword.control.loop.pml",
+          "match": "(?i)(?<![\\w.!$])(do|enddo|values|index|from|to|by)\\b"
+        },
+        {
+          "name": "keyword.control.loop.pml",
+          "match": "(?i)(?<![\\w.!$])(break|skip)(\\s*if)?\\b"
+        },
+        {
+          "match": "(?i)(?<![\\w.!$])(handle|elsehandle)(?:\\s+(any|none))?\\b",
+          "captures": {
+            "1": {
+              "name": "keyword.control.exception.pml"
+            },
+            "2": {
+              "name": "keyword.control.exception.pml"
+            }
+          }
+        },
+        {
+          "name": "keyword.control.exception.pml",
+          "match": "(?i)(?<![\\w.!$])endhandle\\b"
+        },
+        {
+          "name": "keyword.control.flow.pml",
+          "match": "(?i)(?<![\\w.!$])(return|golabel|label)\\b"
+        },
+        {
+          "name": "keyword.control.end.pml",
+          "match": "(?i)(?<![\\w.!$])(endobject|endmethod|endfunction|exit)\\b"
+        },
+        {
+          "name": "keyword.control.define.pml",
+          "match": "(?i)(?<![\\w.!$])(define|var)\\b"
+        },
+        {
+          "match": "(?i)(?<![\\w.!$])(anchor|dock)\\b((?:\\s*\\+?\\s*\\b(?:all|top|bottom|left|right|fill|none)\\b)*)",
+          "captures": {
+            "1": {
+              "name": "keyword.other.layout.pml"
+            },
+            "2": {
+              "name": "keyword.other.layout.pml"
+            }
+          }
+        },
+        {
+          "name": "keyword.other.layout.pml",
+          "match": "(?i)(?<![\\w.!$])(?:form|gadget)-size\\b"
+        },
+        {
+          "name": "keyword.other.layout.pml",
+          "match": "(?i)(?<![\\w.!$])(?:min|max)(?=\\.)"
+        },
+        {
+          "match": "(?i)(?<![\\w.!$])(path)\\s+(down|up|left|right)\\b",
+          "captures": {
+            "1": {
+              "name": "keyword.other.layout.pml"
+            },
+            "2": {
+              "name": "keyword.other.layout.pml"
+            }
+          }
+        },
+        {
+          "match": "(?i)(?<![\\w.!$])(halign|valign)\\s+(left|right|center|centre|top|bottom)\\b",
+          "captures": {
+            "1": {
+              "name": "keyword.other.layout.pml"
+            },
+            "2": {
+              "name": "keyword.other.layout.pml"
+            }
+          }
+        },
+        {
+          "name": "keyword.other.layout.pml",
+          "match": "(?i)(?<![\\w.!$])(at|x0|y0|xmin|xmax|ymin|ymax|xcen|ycen|fill|width|wid|height|hei|tagwidth|tagwid|vdist|hdist|tooltip|title|icontitle|lines|columns|scroll|multiple|single|zerosel|tabset|toolbar|panel|fixchars|noalign)\\b"
+        },
+        {
+          "name": "keyword.operator.word.pml",
+          "match": "(?i)(?<![\\w.!$])(eq|ne|neq|gt|lt|ge|le|geq|leq|and|or|not|inset)\\b"
+        },
+        {
+          "name": "constant.language.pml",
+          "match": "(?i)(?<![\\w.!$])(true|false|yes|no|unset|undefined)\\b"
+        },
+        {
+          "name": "support.function.builtin.pml",
+          "match": "(?i)(?<![\\w.!$])(abs|acos|asin|atan|cos|sin|tan|sqrt|pow|log|alog|nint|int|max|min|mod|vvalue|vtext|vlogical)(?=\\s*\\()"
+        }
+      ]
+    },
+    "literals": {
+      "patterns": [
+        {
+          "name": "constant.numeric.pml",
+          "match": "(?<![\\w.!$])\\d+(?:\\.\\d+)?(?:[eE][-+]?\\d+)?\\b"
+        },
+        {
+          "match": "(?<=[\\w\\]\\)])(\\.)(\\w+)(?=\\s*\\()",
+          "captures": {
+            "1": {
+              "name": "punctuation.accessor.pml"
+            },
+            "2": {
+              "name": "entity.name.function.pml"
+            }
+          }
+        },
+        {
+          "match": "(?<=[\\w\\]\\)])(\\.)(\\w+)",
+          "captures": {
+            "1": {
+              "name": "punctuation.accessor.pml"
+            },
+            "2": {
+              "name": "variable.other.property.pml"
+            }
+          }
+        },
+        {
+          "name": "keyword.operator.pml",
+          "match": "\\*\\*|[-+*/=<>&]"
+        },
+        {
+          "name": "punctuation.section.bracket.pml",
+          "match": "[()\\[\\]{}]"
+        },
+        {
+          "name": "punctuation.separator.comma.pml",
+          "match": ","
+        }
+      ]
+    }
+  }
+}

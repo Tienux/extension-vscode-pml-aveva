@@ -1,0 +1,87 @@
+{
+  "name": "pml-language-support",
+  "displayName": "PML (AVEVA E3D) Language Support",
+  "description": "Coloration, snippets, détection d'erreurs de structure et modèles de fichiers pour le PML d'AVEVA E3D.",
+  "version": "0.1.0",
+  "publisher": "Tienux",
+  "license": "MIT",
+  "engines": {
+    "vscode": "^1.85.0"
+  },
+  "categories": [
+    "Programming Languages",
+    "Snippets"
+  ],
+  "keywords": [
+    "pml",
+    "aveva",
+    "e3d",
+    "pdms",
+    "pmlfrm"
+  ],
+  "main": "./out/extension.js",
+  "contributes": {
+    "languages": [
+      {
+        "id": "pml",
+        "aliases": [
+          "PML",
+          "AVEVA PML"
+        ],
+        "extensions": [
+          ".pmlfrm",
+          ".pmlobj",
+          ".pmlfnc",
+          ".pmlmac"
+        ],
+        "configuration": "./language-configuration.json"
+      }
+    ],
+    "grammars": [
+      {
+        "language": "pml",
+        "scopeName": "source.pml",
+        "path": "./syntaxes/pml.tmLanguage.json"
+      }
+    ],
+    "snippets": [
+      {
+        "language": "pml",
+        "path": "./snippets/pml.json"
+      }
+    ],
+    "configurationDefaults": {
+      "[pml]": {
+        "editor.insertSpaces": true,
+        "editor.tabSize": 4,
+        "editor.wordBasedSuggestions": "currentDocument"
+      }
+    },
+    "configuration": {
+      "title": "PML",
+      "properties": {
+        "pml.diagnostics.enable": {
+          "type": "boolean",
+          "default": true,
+          "description": "Souligne les blocs non fermés et les mots-clés mal placés."
+        },
+        "pml.newFileTemplate.enable": {
+          "type": "boolean",
+          "default": true,
+          "description": "Insère un modèle dans les nouveaux fichiers .pmlfnc, .pmlobj et .pmlfrm vides."
+        }
+      }
+    }
+  },
+  "scripts": {
+    "compile": "tsc -p ./",
+    "watch": "tsc -watch -p ./",
+    "package": "vsce package"
+  },
+  "devDependencies": {
+    "@types/node": "^20.0.0",
+    "@types/vscode": "^1.85.0",
+    "@vscode/vsce": "^3.0.0",
+    "typescript": "^5.3.0"
+  }
+}

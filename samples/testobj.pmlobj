@@ -1,0 +1,10 @@
+define object test
+    member .testobjtitle is string
+    member .bo is boolean
+endobject
+
+
+define method .test()
+    !this.testobjtitle = 'test'
+    !this.bo = false
+endmethod
