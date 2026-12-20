@@ -2,50 +2,65 @@ import * as vscode from 'vscode';
 import { analyze } from './analyzer';
 import { templateFor } from './templates';
 
+// overcommented file because i was learning the API
+// Don't mind the comments
+
+const TIMEBETWEENKEYSTROKES = 300; // ms
+
+// activate is called when the extension is activated, it sets up the diagnostics and new file template features
 export function activate(context: vscode.ExtensionContext) {
   const collection = vscode.languages.createDiagnosticCollection('pml');
   const timers = new Map<string, NodeJS.Timeout>();
 
-  // ---- Détection d'erreurs -------------------------------------------------
+  // ---- Error detection -------------------------------------------------
   const refresh = (doc: vscode.TextDocument) => {
+    // Check if it is a PML file (VS Code sets the languageId from the file extension)
     if (doc.languageId !== 'pml') return;
+    // Check if diagnostics are enabled in the settings if not, clear the diagnostics for this document and return
     const enabled = vscode.workspace.getConfiguration('pml').get<boolean>('diagnostics.enable', true);
     if (!enabled) { collection.delete(doc.uri); return; }
 
+    // get the text of the document and call analyze from analyzer.ts to get the problems
     const diagnostics = analyze(doc.getText()).map(p => {
+      // Create a vscode.Diagnostic object for each problem, diagnostic contains the range of the problem, the message, and the severity (Error)
       const d = new vscode.Diagnostic(
         new vscode.Range(p.line, p.startCol, p.line, p.endCol),
         p.message,
         vscode.DiagnosticSeverity.Error
       );
-      d.source = 'pml';
+      // Label shown next to the message ("pml"), also searchable in the Problems panel      d.source = 'pml';
       return d;
     });
+    // Store array into the collection for this document's URI
     collection.set(doc.uri, diagnostics);
   };
 
-  // On attend 300 ms après la dernière frappe pour ne pas recalculer à chaque lettre
+  // Wait TIMEBETWEENKEYSTROKES ms after the last keystroke to avoid recalculating on every letter
   const refreshLater = (doc: vscode.TextDocument) => {
     const key = doc.uri.toString();
     clearTimeout(timers.get(key));
-    timers.set(key, setTimeout(() => refresh(doc), 300));
+    timers.set(key, setTimeout(() => refresh(doc), TIMEBETWEENKEYSTROKES));
   };
 
-  // ---- Modèle à la création d'un fichier -----------------------------------
+  // ---- Creation of new files -----------------------------------
+  // async to fill a new file with the template if it is empty and has a recognized extension
   const fillNewFile = async (uri: vscode.Uri) => {
+    // check if templateFor returns a template for this file extension, if not return to avoid filling doc 
     const template = templateFor(uri.fsPath);
     if (!template) return;
     try {
+      // open the document and check if it is empty, if not return to avoid overwriting existing content
       const doc = await vscode.workspace.openTextDocument(uri);
-      if (doc.getText().trim() !== '') return; // fichier copié ou déjà rempli : on n'y touche pas
+      if (doc.getText().trim() !== '') return; 
       const editor = await vscode.window.showTextDocument(doc, { preview: false });
       await editor.insertSnippet(new vscode.SnippetString(template), new vscode.Position(0, 0));
     } catch {
-      // dossier, fichier supprimé entre-temps, etc. : on ignore
+      // folder file deleted in the meantime, ignore
     }
   };
-
+  // for each open document, call refresh to analyze it and show diagnostics
   vscode.workspace.textDocuments.forEach(refresh);
+  /// Register the event listeners. 
   context.subscriptions.push(
     collection,
     vscode.workspace.onDidOpenTextDocument(refresh),

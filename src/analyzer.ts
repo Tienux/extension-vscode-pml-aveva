@@ -1,16 +1,16 @@
-// Analyse de la structure d'un fichier PML : blocs ouverts / fermés.
-// Ce fichier ne dépend PAS de VS Code : il prend du texte et renvoie une liste de problèmes.
+// Structure analysis of a PML file: which blocks are opened and closed.
+// This file does NOT depend on VS Code: it takes text and returns a list of problems.
 
 export interface Problem {
-  line: number;      // numéro de ligne, à partir de 0
-  startCol: number;  // colonne de début du soulignement
-  endCol: number;    // colonne de fin du soulignement
+  line: number;      // line number, starting at 0
+  startCol: number;  // column where the underline starts
+  endCol: number;    // column where the underline ends
   message: string;
 }
 
 type Kind = 'object' | 'method' | 'function' | 'form' | 'frame' | 'if' | 'do' | 'handle';
 
-// Pour chaque type de bloc : comment il s'ouvre et comment il se ferme (pour les messages)
+// For each kind of block: how it opens and how it closes (used in messages)
 const INFO: Record<Kind, { open: string; close: string }> = {
   object:   { open: 'define object',   close: 'endobject' },
   method:   { open: 'define method',   close: 'endmethod' },
@@ -22,7 +22,7 @@ const INFO: Record<Kind, { open: string; close: string }> = {
   handle:   { open: 'handle',          close: 'endhandle' },
 };
 
-// Quel mot de fermeture peut fermer quel type de bloc
+// Which closing keyword can close which kind of block
 const CLOSERS: Record<string, Kind[]> = {
   endobject: ['object'],
   endmethod: ['method'],
@@ -33,26 +33,28 @@ const CLOSERS: Record<string, Kind[]> = {
   endhandle: ['handle'],
 };
 
-// Ces blocs ne peuvent pas être imbriqués dans un autre : un nouveau « define » = tout le reste est oublié
+// These blocks cannot be nested in another one: a new 'define' means everything still open is abandoned
 const TOP_LEVEL: Kind[] = ['object', 'method', 'function', 'form'];
 
 interface Entry { kind: Kind; line: number; startCol: number; endCol: number; }
 interface Statement { line: number; startCol: number; endCol: number; text: string; }
 
 // ---------------------------------------------------------------------------
-// Étape 1 : effacer commentaires et chaînes (remplacés par des espaces,
-// pour que les colonnes restent justes).
+// Step 1: blank out comments and strings (replaced by spaces,
+// so that the columns stay correct).
+// This function is used to ignore comments and strings when analyzing the structure of the code.
 // ---------------------------------------------------------------------------
 export function stripCode(text: string): string[] {
   const lines = text.split(/\r?\n/);
   const out: string[] = [];
-  let inBlock = false; // dans un commentaire $( ... $)
+  let inBlock = false; // inside a $( ... $) comment
 
   for (const line of lines) {
-    if (!inBlock && /^\s*\$[pm]\b/i.test(line)) { // lignes $P (message) et $M (macro) : pas du code
-      out.push(' '.repeat(line.length));
-      continue;
-    }
+    // Check if it's relevant to remove $P (message) and $M (macro) lines
+    // if (!inBlock && /^\s*\$[pm]\b/i.test(line)) { // $P (message) and $M (macro) lines are not code
+    //   out.push(' '.repeat(line.length));
+    //   continue;
+    // }
     let res = '';
     let i = 0;
     while (i < line.length) {
@@ -69,7 +71,7 @@ export function stripCode(text: string): string[] {
       if (c === '-' && next === '-' && (i === 0 || /\s/.test(line[i - 1]))) {
         res += ' '.repeat(line.length - i); i = line.length; continue;
       }
-      if (c === "'" || c === '|') { // chaîne : jusqu'au même délimiteur, ou fin de ligne
+      if (c === "'" || c === '|') { // string: up to the same delimiter, or the end of the line
         const end = line.indexOf(c, i + 1);
         const stop = end === -1 ? line.length : end + 1;
         res += ' '.repeat(stop - i);
@@ -85,9 +87,9 @@ export function stripCode(text: string): string[] {
 }
 
 // ---------------------------------------------------------------------------
-// Étape 2 : regrouper les lignes (un « $ » en fin de ligne = la suite est sur la ligne d'après)
+// Step 2: join continued lines (a '$' at the end of a line means the statement continues on the next one)
 // ---------------------------------------------------------------------------
-function toStatements(code: string[]): Statement[] {
+let toStatements = (code: string[]): Statement[] => {
   const out: Statement[] = [];
   let i = 0;
   while (i < code.length) {
@@ -108,19 +110,21 @@ function toStatements(code: string[]): Statement[] {
 }
 
 // ---------------------------------------------------------------------------
-// Étape 3 : suivre les blocs avec une pile
+// Step 3: follow the blocks with a stack
 // ---------------------------------------------------------------------------
 export function analyze(text: string): Problem[] {
-  const problems: Problem[] = [];
-  const stack: Entry[] = [];
+  const problems: Problem[] = []; //resulting problems found in the code
+  const stack: Entry[] = []; // stack of opened blocks
 
+  // Helper function to report an unclosed block
   const unclosed = (e: Entry, before: string) => {
     const { open, close } = INFO[e.kind];
     problems.push({
       line: e.line, startCol: e.startCol, endCol: e.endCol,
-      message: `« ${open} » jamais fermé : il manque « ${close} » ${before}`,
+      message: `'${open}' is never closed: '${close}' is missing ${before}`,
     });
   };
+  // Helper function to find the last index of a kind in the stack
   const lastIndexOfKind = (kinds: Kind[]) => {
     for (let k = stack.length - 1; k >= 0; k--) if (kinds.includes(stack[k].kind)) return k;
     return -1;
@@ -132,9 +136,9 @@ export function analyze(text: string): Problem[] {
     const word = m[1].toLowerCase();
     const rest = m[2];
     const wordEnd = st.startCol + word.length;
-    const where = `(ligne ${st.line + 1})`;
+    const where = `(line ${st.line + 1})`;
 
-    // --- ouvreurs --------------------------------------------------------
+    // --- openers ---------------------------------------------------------
     let opened: Kind | null = null;
     if (word === 'define') {
       const d = /^(object|method|function)\b/i.exec(rest);
@@ -144,7 +148,7 @@ export function analyze(text: string): Problem[] {
     } else if (word === 'frame') {
       if (/^\./.test(rest)) opened = 'frame';
     } else if (word === 'if') {
-      if (/\bthen\b/i.test(rest)) opened = 'if'; // « if (…) golabel /X » n'ouvre pas de bloc
+      if (/\bthen\b/i.test(rest)) opened = 'if'; // "if (…) golabel /X" does not open a block
     } else if (word === 'do') {
       opened = 'do';
     } else if (word === 'handle') {
@@ -153,7 +157,7 @@ export function analyze(text: string): Problem[] {
     if (opened) {
       if (TOP_LEVEL.includes(opened)) {
         for (let k = stack.length - 1; k >= 0; k--) {
-          unclosed(stack[k], `avant « ${INFO[opened].open} » ${where}`);
+          unclosed(stack[k], `before '${INFO[opened].open}' ${where}`);
         }
         stack.length = 0;
       }
@@ -161,17 +165,17 @@ export function analyze(text: string): Problem[] {
       continue;
     }
 
-    // --- fermeurs --------------------------------------------------------
+    // --- closers ---------------------------------------------------------
     if (CLOSERS[word]) {
       const idx = lastIndexOfKind(CLOSERS[word]);
       if (idx === -1) {
-        const expected = CLOSERS[word].map(k => `« ${INFO[k].open} »`).join(' ou ');
+        const expected = CLOSERS[word].map(k => `'${INFO[k].open}'`).join(' or ');
         problems.push({
           line: st.line, startCol: st.startCol, endCol: wordEnd,
-          message: `« ${word} » sans ${expected} correspondant`,
+          message: `'${word}' has no matching ${expected}`,
         });
       } else {
-        for (let k = stack.length - 1; k > idx; k--) unclosed(stack[k], `avant « ${word} » ${where}`);
+        for (let k = stack.length - 1; k > idx; k--) unclosed(stack[k], `before '${word}' ${where}`);
         stack.length = idx;
       }
       continue;
@@ -184,10 +188,10 @@ export function analyze(text: string): Problem[] {
       if (idx === -1) {
         problems.push({
           line: st.line, startCol: st.startCol, endCol: wordEnd,
-          message: `« ${word} » en dehors d'un « ${INFO[need].open} »`,
+          message: `'${word}' without a matching '${INFO[need].open}'`,
         });
       } else {
-        for (let k = stack.length - 1; k > idx; k--) unclosed(stack[k], `avant « ${word} » ${where}`);
+        for (let k = stack.length - 1; k > idx; k--) unclosed(stack[k], `before '${word}' ${where}`);
         stack.length = idx + 1;
       }
       continue;
@@ -198,14 +202,14 @@ export function analyze(text: string): Problem[] {
       if (lastIndexOfKind(['do']) === -1) {
         problems.push({
           line: st.line, startCol: st.startCol, endCol: wordEnd,
-          message: `« ${word} » en dehors d'une boucle « do »`,
+          message: `'${word}' outside of a 'do' loop`,
         });
       }
     }
   }
 
-  // Ce qui reste ouvert à la fin du fichier
-  for (let k = stack.length - 1; k >= 0; k--) unclosed(stack[k], 'avant la fin du fichier');
+  // Whatever is still open at the end of the file
+  for (let k = stack.length - 1; k >= 0; k--) unclosed(stack[k], 'before the end of the file');
 
   return problems.sort((a, b) => a.line - b.line || a.startCol - b.startCol);
 }

@@ -1,0 +1,18 @@
+define object myobj
+    member .name is string
+endobject
+
+
+--------------------------------------------------------------------------------------
+--
+-- Method:      .mymethod
+--
+-- Description: TODO
+--
+--------------------------------------------------------------------------------------
+define method .mymethod(!newName is string)
+    if (!newName eq '') then
+        !this.name = !newName
+    endif
+endmethod
+

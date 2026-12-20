@@ -1,0 +1,17 @@
+setup form !!form blockingdialog
+    title 'form'
+    !this.initcall = |!this.init()|
+
+    
+
+exit
+
+--------------------------------------------------------------------------------------
+--
+-- Method:      .init
+--
+-- Description: Initialisation Method
+--
+--------------------------------------------------------------------------------------
+define method .init()
+endmethod

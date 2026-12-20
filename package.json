@@ -8,6 +8,13 @@
   "engines": {
     "vscode": "^1.85.0"
   },
+  "repository": {
+  "type": "git",
+  "url": "https://github.com/Tienux/extension-vscode-pml-aveva.git"
+  },
+  "bugs": {
+    "url": "https://github.com/Tienux/extension-vscode-pml-aveva/issues"
+  },
   "categories": [
     "Programming Languages",
     "Snippets"
