@@ -149,13 +149,6 @@
       "endhandle"
     ]
   },
-  "New object": {
-    "prefix": "newobject",
-    "description": "Instancier un objet : !var = object TYPE()",
-    "body": [
-      "!${1:var} = object ${2:TYPE}(${3})"
-    ]
-  },
   "Gadget frame": {
     "prefix": "gadgetframe",
     "description": "Frame + exit",

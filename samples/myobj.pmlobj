@@ -3,6 +3,7 @@ define object myobj
 endobject
 
 
+
 --------------------------------------------------------------------------------------
 --
 -- Method:      .mymethod
@@ -10,9 +11,11 @@ endobject
 -- Description: TODO
 --
 --------------------------------------------------------------------------------------
-define method .mymethod(!newName is string)
-    if (!newName eq '') then
-        !this.name = !newName
+define method .mymethod(!newname is string) is boolean
+    if (!newname ne '') then
+        !this.name = !newname
+        return true
     endif
+    return false
 endmethod
 

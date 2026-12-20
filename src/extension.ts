@@ -1,6 +1,7 @@
 import * as vscode from 'vscode';
 import { analyze } from './analyzer';
 import { templateFor } from './templates';
+import { KEYWORDS } from './keywords';
 
 // overcommented file because i was learning the API
 // Don't mind the comments
@@ -28,7 +29,8 @@ export function activate(context: vscode.ExtensionContext) {
         p.message,
         vscode.DiagnosticSeverity.Error
       );
-      // Label shown next to the message ("pml"), also searchable in the Problems panel      d.source = 'pml';
+      // Label shown next to the message ("pml"), also searchable in the Problems panel
+      d.source = 'pml';
       return d;
     });
     // Store array into the collection for this document's URI
@@ -45,24 +47,39 @@ export function activate(context: vscode.ExtensionContext) {
   // ---- Creation of new files -----------------------------------
   // async to fill a new file with the template if it is empty and has a recognized extension
   const fillNewFile = async (uri: vscode.Uri) => {
-    // check if templateFor returns a template for this file extension, if not return to avoid filling doc 
+    // check if templateFor returns a template for this file extension, if not return to avoid filling doc
     const template = templateFor(uri.fsPath);
     if (!template) return;
     try {
       // open the document and check if it is empty, if not return to avoid overwriting existing content
       const doc = await vscode.workspace.openTextDocument(uri);
-      if (doc.getText().trim() !== '') return; 
+      if (doc.getText().trim() !== '') return;
       const editor = await vscode.window.showTextDocument(doc, { preview: false });
       await editor.insertSnippet(new vscode.SnippetString(template), new vscode.Position(0, 0));
     } catch {
-      // folder file deleted in the meantime, ignore
+      // folder, file deleted in the meantime, ignore
     }
   };
+
+  // ---- Keyword suggestions ---------------------------------------------------
+  // Closing keywords, branches and operators are always suggested, even if the word
+  // does not appear yet in the file.
+  const keywordItems = KEYWORDS.map(k => {
+    const kind = k.kind === 'operator' ? vscode.CompletionItemKind.Operator : vscode.CompletionItemKind.Keyword;
+    const item = new vscode.CompletionItem(k.word, kind);
+    item.detail = k.detail;
+    return item;
+  });
+
   // for each open document, call refresh to analyze it and show diagnostics
   vscode.workspace.textDocuments.forEach(refresh);
-  /// Register the event listeners. 
+
+  // Register the event listeners and the keyword suggestions.
+  // Everything pushed into context.subscriptions is released automatically
+  // when the extension is deactivated, which is why deactivate() below can stay empty.
   context.subscriptions.push(
     collection,
+    vscode.languages.registerCompletionItemProvider('pml', { provideCompletionItems: () => keywordItems }),
     vscode.workspace.onDidOpenTextDocument(refresh),
     vscode.workspace.onDidChangeTextDocument(e => refreshLater(e.document)),
     vscode.workspace.onDidCloseTextDocument(doc => collection.delete(doc.uri)),
