@@ -1,11 +1,19 @@
 // Structure analysis of a PML file: which blocks are opened and closed.
 // This file does NOT depend on VS Code: it takes text and returns a list of problems.
 
+export interface Fix {
+  title: string;      // label shown in the Quick Fix menu
+  afterLine: number;  // the new line is inserted after this line (starting at 0)
+  text: string;       // content of the new line: indentation + keyword
+}
+
+
 export interface Problem {
   line: number;      // line number, starting at 0
   startCol: number;  // column where the underline starts
   endCol: number;    // column where the underline ends
-  message: string;
+  message: string; // description
+  fix?: Fix;        // optional fix to offer in the Quick Fix menu
 }
 
 type Kind = 'object' | 'method' | 'function' | 'form' | 'frame' | 'if' | 'do' | 'handle';
@@ -37,8 +45,7 @@ const CLOSERS: Record<string, Kind[]> = {
 const TOP_LEVEL: Kind[] = ['object', 'method', 'function', 'form'];
 
 interface Entry { kind: Kind; line: number; startCol: number; endCol: number; }
-interface Statement { line: number; startCol: number; endCol: number; text: string; }
-
+interface Statement { line: number; endLine: number; startCol: number; endCol: number; text: string; }
 // ---------------------------------------------------------------------------
 // Step 1: blank out comments and strings (replaced by spaces,
 // so that the columns stay correct).
@@ -103,7 +110,7 @@ let toStatements = (code: string[]): Statement[] => {
       j++;
       text = (text.slice(0, -1) + ' ' + code[j].trim()).trim();
     }
-    out.push({ line: i, startCol, endCol, text });
+    out.push({ line: i, endLine: j, startCol, endCol, text });
     i = j + 1;
   }
   return out;
@@ -116,21 +123,30 @@ export function analyze(text: string): Problem[] {
   const problems: Problem[] = []; //resulting problems found in the code
   const stack: Entry[] = []; // stack of opened blocks
 
-  // Helper function to report an unclosed block
-  const unclosed = (e: Entry, before: string) => {
-    const { open, close } = INFO[e.kind];
-    problems.push({
-      line: e.line, startCol: e.startCol, endCol: e.endCol,
-      message: `'${open}' is never closed: '${close}' is missing ${before}`,
-    });
-  };
+    const sourceLines = text.split(/\r?\n/);
+    const indentOf = (line: number) => /^[ \t]*/.exec(sourceLines[line])?.[0] ?? '';
+
+    // afterLine: the missing keyword belongs right after this line, i.e. after the last
+    // statement that was read before the problem was detected.
+    const unclosed = (e: Entry, before: string, afterLine: number) => {
+      const { open, close } = INFO[e.kind];
+      // Only the innermost open block gets a fix: once it is fixed, the next one becomes the innermost.
+      const isInnermost = e === stack[stack.length - 1];
+      problems.push({
+        line: e.line, startCol: e.startCol, endCol: e.endCol,
+        message: `'${open}' is never closed: '${close}' is missing ${before}`,
+        fix: isInnermost ? { title: `Insert '${close}'`, afterLine, text: indentOf(e.line) + close } : undefined,
+      });
+    };
   // Helper function to find the last index of a kind in the stack
   const lastIndexOfKind = (kinds: Kind[]) => {
     for (let k = stack.length - 1; k >= 0; k--) if (kinds.includes(stack[k].kind)) return k;
     return -1;
   };
-
+   let lastEnd = -1;
   for (const st of toStatements(stripCode(text))) {
+    const prevEndLine = lastEnd;
+    lastEnd = st.endLine;
     const m = /^([a-z]+)\b\s*(.*)$/i.exec(st.text);
     if (!m) continue;
     const word = m[1].toLowerCase();
@@ -157,7 +173,7 @@ export function analyze(text: string): Problem[] {
     if (opened) {
       if (TOP_LEVEL.includes(opened)) {
         for (let k = stack.length - 1; k >= 0; k--) {
-          unclosed(stack[k], `before '${INFO[opened].open}' ${where}`);
+          unclosed(stack[k], `before '${INFO[opened].open}' ${where}`, prevEndLine);
         }
         stack.length = 0;
       }
@@ -175,7 +191,7 @@ export function analyze(text: string): Problem[] {
           message: `'${word}' has no matching ${expected}`,
         });
       } else {
-        for (let k = stack.length - 1; k > idx; k--) unclosed(stack[k], `before '${word}' ${where}`);
+        for (let k = stack.length - 1; k > idx; k--) unclosed(stack[k], `before '${word}' ${where}`, prevEndLine);
         stack.length = idx;
       }
       continue;
@@ -191,7 +207,7 @@ export function analyze(text: string): Problem[] {
           message: `'${word}' without a matching '${INFO[need].open}'`,
         });
       } else {
-        for (let k = stack.length - 1; k > idx; k--) unclosed(stack[k], `before '${word}' ${where}`);
+        for (let k = stack.length - 1; k > idx; k--) unclosed(stack[k], `before '${word}' ${where}`, prevEndLine);
         stack.length = idx + 1;
       }
       continue;
@@ -209,7 +225,7 @@ export function analyze(text: string): Problem[] {
   }
 
   // Whatever is still open at the end of the file
-  for (let k = stack.length - 1; k >= 0; k--) unclosed(stack[k], 'before the end of the file');
+  for (let k = stack.length - 1; k >= 0; k--) unclosed(stack[k], 'before the end of the file', lastEnd);
 
   return problems.sort((a, b) => a.line - b.line || a.startCol - b.startCol);
 }

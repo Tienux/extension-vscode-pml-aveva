@@ -1,10 +1,22 @@
-define object test
-    member .testobjtitle is string
-    member .bo is boolean
+define object testobj
+    member .test is real
 endobject
 
 
-define method .test()
-    !this.testobjtitle = 'test'
-    !this.bo = false
+--------------------------------------------------------------------------------------
+--
+-- Method:      .testmethod
+--
+-- Description: TODO
+--
+--------------------------------------------------------------------------------------
+define method .testmethod() is string
+    !var = 'test'
+    if (!var eq 'test') then
+        return !var
+    else
+        return 'boo'
+    endif
 endmethod
+
+
