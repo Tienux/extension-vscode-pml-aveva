@@ -2,6 +2,7 @@ import * as vscode from 'vscode';
 import { analyze } from './analyzer';
 import { templateFor } from './templates';
 import { KEYWORDS } from './keywords';
+import { PmlQuickFixProvider } from './quickfix';
 
 // overcommented file because i was learning the API
 // Don't mind the comments
@@ -81,6 +82,7 @@ export function activate(context: vscode.ExtensionContext) {
     collection,
     vscode.languages.registerCompletionItemProvider('pml', { provideCompletionItems: () => keywordItems }),
     vscode.workspace.onDidOpenTextDocument(refresh),
+    vscode.languages.registerCodeActionsProvider('pml', new PmlQuickFixProvider(), { providedCodeActionKinds: [vscode.CodeActionKind.QuickFix] }),
     vscode.workspace.onDidChangeTextDocument(e => refreshLater(e.document)),
     vscode.workspace.onDidCloseTextDocument(doc => collection.delete(doc.uri)),
     vscode.workspace.onDidChangeConfiguration(e => {

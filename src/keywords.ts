@@ -22,7 +22,7 @@ export const KEYWORDS: Keyword[] = [
   { word: 'else',        kind: 'keyword', detail: 'Alternative branch of an "if"' },
   { word: 'elseif',      kind: 'keyword', detail: 'Additional condition of an "if"' },
   { word: 'elsehandle',  kind: 'keyword', detail: 'Alternative branch of a "handle"' },
-  { word: 'return',      kind: 'keyword', detail: 'Leave the method or function' },
+  { word: 'return',      kind: 'keyword', detail: 'Return of a method or function' },
   { word: 'break',       kind: 'keyword', detail: 'Leave the current "do" loop' },
   { word: 'skip',        kind: 'keyword', detail: 'Go to the next iteration of the "do" loop' },
 
@@ -39,4 +39,11 @@ export const KEYWORDS: Keyword[] = [
   { word: 'and', kind: 'operator', detail: 'Logical AND' },
   { word: 'or',  kind: 'operator', detail: 'Logical OR' },
   { word: 'not', kind: 'operator', detail: 'Logical NOT' },
+
+  //var types
+  { word: 'boolean', kind: 'keyword', detail: 'Boolean variable type' },
+  { word: 'real', kind: 'keyword', detail: 'Real variable type' },
+  { word: 'string', kind: 'keyword', detail: 'String variable type' },
+  { word: 'array', kind: 'keyword', detail: 'Array variable type' },
+  { word: 'dbref', kind: 'keyword', detail: 'Database reference variable type' },
 ];
