@@ -16,6 +16,9 @@ export interface Problem {
   fix?: Fix;        // optional fix to offer in the Quick Fix menu
 }
 
+export interface Statement { line: number; endLine: number; startCol: number; endCol: number; text: string; }
+
+
 type Kind = 'object' | 'method' | 'function' | 'form' | 'frame' | 'if' | 'do' | 'handle';
 
 // For each kind of block: how it opens and how it closes (used in messages)
@@ -45,7 +48,6 @@ const CLOSERS: Record<string, Kind[]> = {
 const TOP_LEVEL: Kind[] = ['object', 'method', 'function', 'form'];
 
 interface Entry { kind: Kind; line: number; startCol: number; endCol: number; }
-interface Statement { line: number; endLine: number; startCol: number; endCol: number; text: string; }
 // ---------------------------------------------------------------------------
 // Step 1: blank out comments and strings (replaced by spaces,
 // so that the columns stay correct).
@@ -96,7 +98,7 @@ export function stripCode(text: string): string[] {
 // ---------------------------------------------------------------------------
 // Step 2: join continued lines (a '$' at the end of a line means the statement continues on the next one)
 // ---------------------------------------------------------------------------
-let toStatements = (code: string[]): Statement[] => {
+export let toStatements = (code: string[]): Statement[] => {
   const out: Statement[] = [];
   let i = 0;
   while (i < code.length) {
