@@ -11,12 +11,8 @@ endobject
 --
 --------------------------------------------------------------------------------------
 define method .testmethod() is string
-    if (!var eq 'test') then
-        return !var
-    else
-        return 'boo'
-    endif
-    !!this
+    !var = 'test'
+    return !var
 endmethod
 
 

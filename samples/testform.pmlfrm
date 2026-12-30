@@ -32,7 +32,5 @@ endmethod
 --
 --------------------------------------------------------------------------------------
 define method .othermeethod() is array
-    !this
+    !this.m1 = 
 endmethod
-
-is  

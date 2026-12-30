@@ -1,7 +1,7 @@
 // Symbol table of a PML file: which members, gadgets, methods and variables exist, and where.
 // This file does NOT depend on VS Code: it takes text and returns plain data.
 
-import { stripCode, toStatements } from './analyzer';
+import { stripCode, toStatements, Problem } from './analyzer';
 
 export interface Variable {
   name: string;   // as written, with its prefix: '!x' or '!!x'
@@ -149,14 +149,21 @@ export function buildSymbols(text: string): FileSymbols {
     const target = current ? current.locals : symbols.topLevel;
 
     // do !i from ... / do !item values ... / do !i index ...
-    if ((m = /^do\s+(!\w+)\s+(from|values|index)\b/i.exec(t))) {
+    if ((m = /^do\s+(!\w+)\s+(from|values|index|indices)\b/i.exec(t))) {
       const type = m[2].toLowerCase() === 'values' ? undefined : 'REAL';
       addVariable(target, { name: m[1], type, line: st.line, col: lineText.indexOf(m[1]) });
       continue;
     }
 
+    // PML 1: var !x ...   var !!x ...
+    if ((m = /^(\s*var\s+)(!{1,2}[A-Za-z_]\w*)/i.exec(lineText))) {
+      const name = m[2];
+      addVariable(name.startsWith('!!') ? symbols.globals : target, { name, line: st.line, col: m[1].length });
+      continue;
+    }
+
     // !x = ...   !x[1] = ...   !!x = ...      (but not !this.x = ..., which is a member)
-    if ((m = /^(\s*)(!{1,2}[A-Za-z_]\w*)\s*((?:\[[^\]]*\]\s*)*)=(?!=)/.exec(lineText))) {
+    if ((m = /^(\s*)(!{1,2}[A-Za-z_]\w*)\s*((?:\[(?:[^\[\]]|\[[^\]]*\])*\]\s*)*)=(?!=)/.exec(lineText))) {
       const name = m[2];
       const rhs = original[st.line].slice(m[0].length).trim();
       const type = m[3].length > 0 ? 'ARRAY' : inferType(rhs);
@@ -172,4 +179,101 @@ export function buildSymbols(text: string): FileSymbols {
 // The method or function that contains this line, if any
 export function scopeAt(symbols: FileSymbols, line: number): Callable | undefined {
   return [...symbols.methods, ...symbols.functions].find(c => line >= c.startLine && line <= c.endLine);
+}
+
+// Members that E3D gives to every form
+const FORM_MEMBERS = [
+  'formtitle', 'icontitle', 'formrevision', 'initcall', 'autocall', 'okcall', 'cancelcall', 'quitcall',
+  'killingcall', 'firstshowncall', 'keyboardfocus', 'popup', 'bar', 'form', 'name',
+];
+
+// Globals that E3D provides
+const E3D_GLOBALS = ['!!ce', '!!error'];
+
+// Variables and members: used without being defined (error or warning), or never read (warning)
+export function checkVariables(text: string): Problem[] {
+  const symbols = buildSymbols(text);
+  const code = stripCode(text);
+  const statements = toStatements(code);
+  const hasThis = symbols.kind === 'object' || symbols.kind === 'form';
+  const problems: Problem[] = [];
+  const report = (line: number, col: number, name: string, message: string, more: Partial<Problem> = {}) =>
+    problems.push({ line, startCol: col, endCol: col + name.length, message, ...more });
+
+  // Declared members: "member .x", gadgets and menus "button .x", and menus made by newMenu('x')
+  const members = new Set(symbols.kind === 'form' ? FORM_MEMBERS : []);
+  for (const st of statements) {
+    const d = /^[a-z]+\s+\.(\w+)/i.exec(st.text);
+    if (d) members.add(d[1].toLowerCase());
+  }
+  for (const m of text.matchAll(/\.newMenu\s*\(\s*['|](\w+)/gi)) members.add(m[1].toLowerCase());
+
+  const globals = new Set([...E3D_GLOBALS, ...symbols.globals.map(g => g.name.toLowerCase())]);
+  if (symbols.name) globals.add(symbols.name.toLowerCase());
+
+  for (const st of statements) {
+    if (/^define\b/i.test(st.text)) continue; // a signature declares its parameters
+
+    // In a message ($p) or a macro call ($m), only "$!x" refers to a variable
+    const usage = /^\$[pm]\b/i.test(st.text) ? /(?<=\$)![A-Za-z_]\w*/g : /(?<![\w.!])![A-Za-z_]\w*/g;
+    // These commands take the name of a form, which is defined in its own file
+    const formCommand = /^(show|hide|kill|pml|setup|layout|loadform|q|query)\b/i.test(st.text);
+
+    for (let line = st.line; line <= st.endLine; line++) {
+      // !this.x  (not "!this.x(": a method call can be a built-in one)
+      if (hasThis) {
+        for (const match of code[line].matchAll(/(?<![\w.!])!this\.(\w+)\b(?!\s*\()/gi)) {
+          if (members.has(match[1].toLowerCase())) continue;
+          report(line, match.index!, match[0], `'.${match[1]}' is not a declared member of this ${symbols.kind}`);
+        }
+      }
+
+     if (!formCommand) {
+        for (const match of code[line].matchAll(/(?<![\w.!])!![A-Za-z_]\w*\b(?!\s*[.(])/g)) {
+          if (globals.has(match[0].toLowerCase())) continue;
+          report(line, match.index!, match[0], `'${match[0]}' is not defined`);
+        }
+      }
+
+      // !x
+      for (const match of code[line].matchAll(usage)) {
+        const name = match[0];
+        const col = match.index!;
+        const lower = name.toLowerCase();
+        const scope = scopeAt(symbols, line);
+        const known = (scope ? scope.locals : symbols.topLevel).find(v => v.name.toLowerCase() === lower);
+
+        if (lower === '!this') {
+          if (!hasThis) report(line, col, name, `'${name}' only exists in objects and forms`);
+        } else if (known && (known.line < st.line || (known.line === line && known.col === col))) {
+          continue; // defined earlier, or this is the definition itself
+        } else if (!known || known.line <= st.endLine) {
+          report(line, col, name, `'${name}' is not defined`);
+        } else {
+          report(line, col, name, `'${name}' is used before it is defined (line ${known.line + 1})`);
+        }
+      }
+    }
+  }
+
+  // Local variables that are assigned but never read.
+  // Strings are kept: PML reads variables inside them ('$!x', BLOCK('!x.name')).
+  const readable = stripCode(text, true);
+  const scopes = [...symbols.methods, ...symbols.functions];
+  for (const scope of [undefined, ...scopes]) {
+    for (const v of scope ? scope.locals : symbols.topLevel) {
+      if (scope?.params.includes(v)) continue;
+      if (/^\s*do\s/i.test(code[v.line])) continue; // a loop counter does not have to be read
+
+      const escaped = v.name.slice(1);
+      const uses = new RegExp(`(?<![\\w!])!${escaped}(?!\\w)`, 'gi');
+      // "!x = ...", "!x[1] = ..." and "var !x ..." write the variable
+      const write = new RegExp(`^\\s*(var\\s+!${escaped}(?!\\w)|!${escaped}\\s*(\\[.*\\]\\s*)?=(?!=))`, 'i');
+      const isRead = readable.some((l, line) =>
+        scopeAt(symbols, line) === scope && (l.replace(write, '').match(uses) !== null));
+      if (!isRead) report(v.line, v.col, v.name, `'${v.name}' is declared but its value is never read`, { warning: true, unused: true });
+    }
+  }
+
+  return problems;
 }

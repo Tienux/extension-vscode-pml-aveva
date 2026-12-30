@@ -1,6 +1,4 @@
 !!global = 'global'
-
-
 --------------------------------------------------------------------------------------
 --
 -- Method:      .mymethod
@@ -10,10 +8,9 @@
 --------------------------------------------------------------------------------------
 define method .mymethod() is boolean
     !var = !!global
-    !!global
+    !a = 5
     if (!var eq 'global') then
         return true
     endif
-    
     return true
 endmethod

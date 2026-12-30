@@ -20,6 +20,8 @@ export interface Problem {
   endCol: number;    // column where the underline ends
   message: string; // description
   fixes?: Fix[];    // optional fixes to offer in the Quick Fix menu, the preferred one first
+  warning?: boolean; // warning instead of error
+  unused?: boolean;  // VS Code fades unused code
 }
 
 export interface Statement { line: number; endLine: number; startCol: number; endCol: number; text: string; }
@@ -75,7 +77,7 @@ function isBareCondition(rest: string): boolean {
 // so that the columns stay correct).
 // This function is used to ignore comments and strings when analyzing the structure of the code.
 // ---------------------------------------------------------------------------
-export function stripCode(text: string): string[] {
+export function stripCode(text: string, keepStrings = false): string[] {
   const lines = text.split(/\r?\n/);
   const out: string[] = [];
   let inBlock = false; // inside a $( ... $) comment
@@ -105,7 +107,7 @@ export function stripCode(text: string): string[] {
       if (c === "'" || c === '|') { // string: up to the same delimiter, or the end of the line
         const end = line.indexOf(c, i + 1);
         const stop = end === -1 ? line.length : end + 1;
-        res += ' '.repeat(stop - i);
+        res += keepStrings ? line.slice(i, stop) : ' '.repeat(stop - i);
         i = stop;
         continue;
       }

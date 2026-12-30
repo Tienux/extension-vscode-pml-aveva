@@ -1,5 +1,6 @@
 import * as vscode from 'vscode';
 import { analyze } from './analyzer';
+import { checkVariables } from './symbol';
 import { templateFor } from './templates';
 import { completionsAt, Suggestion, SuggestionKind } from './completion';
 import { PmlQuickFixProvider } from './quickfix';
@@ -22,16 +23,18 @@ export function activate(context: vscode.ExtensionContext) {
     const enabled = vscode.workspace.getConfiguration('pml').get<boolean>('diagnostics.enable', true);
     if (!enabled) { collection.delete(doc.uri); return; }
 
-    // get the text of the document and call analyze from analyzer.ts to get the problems
-    const diagnostics = analyze(doc.getText()).map(p => {
-      // Create a vscode.Diagnostic object for each problem, diagnostic contains the range of the problem, the message, and the severity (Error)
+    // get the text of the document and collect the problems: blocks (analyzer.ts) and variables (symbol.ts)
+    const text = doc.getText();
+    const diagnostics = [...analyze(text), ...checkVariables(text)].map(p => {
+      // Create a vscode.Diagnostic object for each problem, diagnostic contains the range of the problem, the message, and the severity
       const d = new vscode.Diagnostic(
         new vscode.Range(p.line, p.startCol, p.line, p.endCol),
         p.message,
-        vscode.DiagnosticSeverity.Error
+        p.warning ? vscode.DiagnosticSeverity.Warning : vscode.DiagnosticSeverity.Error
       );
       // Label shown next to the message ("pml"), also searchable in the Problems panel
       d.source = 'pml';
+      if (p.unused) d.tags = [vscode.DiagnosticTag.Unnecessary];
       return d;
     });
     // Store array into the collection for this document's URI
