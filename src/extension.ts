@@ -74,11 +74,19 @@ export function activate(context: vscode.ExtensionContext) {
     gadget: vscode.CompletionItemKind.Property,
     method: vscode.CompletionItemKind.Method,
   };
-  const toItem = (s: Suggestion, index: number): vscode.CompletionItem => {
+  const toItem = (s: Suggestion, index: number, document: vscode.TextDocument, position: vscode.Position): vscode.CompletionItem => {
     const item = new vscode.CompletionItem(s.label, KINDS[s.kind]);
     item.detail = s.detail;
     // $0 in "insert" marks where the cursor ends up, so it has to be a snippet
     if (s.insert) item.insertText = new vscode.SnippetString(s.insert);
+    // By default VS Code only replaces the current word, which does not include the "!"
+    if (s.replaceFrom !== undefined) {
+      const start = new vscode.Position(position.line, s.replaceFrom);
+      const rest = document.lineAt(position.line).text.slice(position.character);
+      const end = position.translate(0, /^\w*/.exec(rest)![0].length);
+      // two ranges so that the user setting "editor.suggest.insertMode" keeps working
+      item.range = { inserting: new vscode.Range(start, position), replacing: new vscode.Range(start, end) };
+    }
     // keep the order given by completion.ts when several suggestions match equally well
     item.sortText = String(index).padStart(4, '0');
     return item;
@@ -95,7 +103,8 @@ export function activate(context: vscode.ExtensionContext) {
     // '.' and '!' are the characters that open the suggestion list by themselves
     vscode.languages.registerCompletionItemProvider('pml', {
       provideCompletionItems(document, position) {
-        return completionsAt(document.getText(), position.line, position.character).map(toItem);
+        return completionsAt(document.getText(), position.line, position.character)
+          .map((s, i) => toItem(s, i, document, position));
       }
     }, '.', '!'),
     vscode.languages.registerCodeActionsProvider('pml', new PmlQuickFixProvider(), {

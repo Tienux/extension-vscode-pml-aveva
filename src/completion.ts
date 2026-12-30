@@ -14,6 +14,7 @@ export interface Suggestion {
   kind: SuggestionKind;
   detail?: string;   // grey text shown next to the suggestion
   insert?: string;   // snippet text to insert instead of the label ($0 = final cursor position)
+  replaceFrom?: number; // column where the replaced text starts, when it is not just the current word
 }
 
 // "(!a is string, !b) is boolean"
@@ -22,9 +23,14 @@ function signature(c: Callable): string {
   return `(${params})` + (c.returnType ? ` is ${c.returnType}` : '');
 }
 
+// Only objects and forms have a "!this" (not macros or functions)
+function hasThis(symbols: FileSymbols): boolean {
+  return symbols.kind === 'object' || symbols.kind === 'form';
+}
 // After "!this.": the members, gadgets and methods declared in this file
 function thisSuggestions(symbols: FileSymbols): Suggestion[] {
   const out: Suggestion[] = [];
+  if (!hasThis(symbols)) return [];
   for (const m of symbols.members) {
     out.push({
       label: m.name,
@@ -55,7 +61,7 @@ function variableSuggestions(symbols: FileSymbols, line: number, tokenCol: numbe
   if (scope && line === scope.startLine) return []; // typing the signature itself
 
   const out: Suggestion[] = [];
-  if (scope && symbols.methods.includes(scope)) {
+    if (scope && hasThis(symbols) && symbols.methods.includes(scope)) {
     out.push({ label: '!this', kind: 'variable', detail: symbols.name ? `this · ${symbols.name}` : 'this' });
   }
   for (const v of scope ? scope.locals : symbols.topLevel) {
@@ -77,7 +83,12 @@ export function completionsAt(text: string, line: number, character: number): Su
 
   // 3. "!name" or "!!name" -> variables
   const v = /(?<![\w.$])(!{1,2})\w*$/.exec(before);
-  if (v) return variableSuggestions(buildSymbols(text), line, before.length - v[0].length, v[1] === '!!');
+  if (v) {
+    // The labels contain the "!" or "!!", so the ones already typed have to be replaced too
+    const tokenCol = before.length - v[0].length;
+    return variableSuggestions(buildSymbols(text), line, tokenCol, v[1] === '!!')
+      .map(s => ({ ...s, replaceFrom: tokenCol }));
+  }
 
   // 4. after "is" -> types
   // TODO for the moment, no TYPE has been added in keywords.ts, so this is commented out. If we add types, uncomment this and add them to keywords.ts

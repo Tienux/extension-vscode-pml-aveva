@@ -1,4 +1,8 @@
 setup form !!name dialog
+
+    member .m1 is real
+    member .othermember is string
+
     title 'Titre'
     !this.initcall = |!this.init()|
 
@@ -14,4 +18,7 @@ exit
 --
 --------------------------------------------------------------------------------------
 define method .init()
+    !local = 8
+    !this.othermember = 'test'
+    !this.m1 = 2
 endmethod
