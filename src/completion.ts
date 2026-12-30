@@ -2,9 +2,7 @@
 // This file does NOT depend on VS Code: it takes text and a position, and returns plain suggestions.
 
 
-//TODO see if types is relevant to add aor if it can be considered as a simple keyword
-// import { KEYWORDS, TYPES } from './keywords';
-import { KEYWORDS } from './keywords';
+import { KEYWORDS, TYPES } from './keywords';
 import { buildSymbols, scopeAt, Callable, FileSymbols } from './symbol';
 
 export type SuggestionKind = 'keyword' | 'operator' | 'type' | 'variable' | 'member' | 'gadget' | 'method';
@@ -61,7 +59,7 @@ function variableSuggestions(symbols: FileSymbols, line: number, tokenCol: numbe
   if (scope && line === scope.startLine) return []; // typing the signature itself
 
   const out: Suggestion[] = [];
-    if (scope && hasThis(symbols) && symbols.methods.includes(scope)) {
+  if (scope && hasThis(symbols) && symbols.methods.includes(scope)) {
     out.push({ label: '!this', kind: 'variable', detail: symbols.name ? `this · ${symbols.name}` : 'this' });
   }
   for (const v of scope ? scope.locals : symbols.topLevel) {
@@ -90,12 +88,11 @@ export function completionsAt(text: string, line: number, character: number): Su
       .map(s => ({ ...s, replaceFrom: tokenCol }));
   }
 
-  // 4. after "is" -> types
-  // TODO for the moment, no TYPE has been added in keywords.ts, so this is commented out. If we add types, uncomment this and add them to keywords.ts
-//   if (/(?<![\w.!$])is\s+\w*$/i.test(before)) {
-//     return TYPES.map(t => ({ label: t.name, kind: 'type' as const, detail: t.detail }));
-//   }
+  // 4. after "is" -> types only
+  if (/^\s*(member|define\s+(method|function))\b.*\sis\s+\w*$/i.test(before)) {
+    return TYPES.map(t => ({ label: t.word, kind: t.kind, detail: t.detail }));
+  }
 
-  // 5. everywhere else -> keywords and operators
-  return KEYWORDS.map(k => ({ label: k.word, kind: k.kind, detail: k.detail }));
+  // 5. everywhere else -> keywords, operators and types
+  return [...KEYWORDS, ...TYPES].map(k => ({ label: k.word, kind: k.kind, detail: k.detail }));
 }

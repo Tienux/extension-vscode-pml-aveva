@@ -40,10 +40,12 @@ export const KEYWORDS: Keyword[] = [
   { word: 'or',  kind: 'operator', detail: 'Logical OR' },
   { word: 'not', kind: 'operator', detail: 'Logical NOT' },
 
-  //var types
+];
+
+export const TYPES: Keyword[] = [
   { word: 'boolean', kind: 'type', detail: 'Boolean variable type' },
   { word: 'real', kind: 'type', detail: 'Real variable type' },
   { word: 'string', kind: 'type', detail: 'String variable type' },
   { word: 'array', kind: 'type', detail: 'Array variable type' },
   { word: 'dbref', kind: 'type', detail: 'Database reference variable type' },
-];
+]

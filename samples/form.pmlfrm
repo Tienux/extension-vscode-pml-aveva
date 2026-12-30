@@ -1,4 +1,5 @@
-setup form !!form blockingdialog
+setup form !!form dialog
+    member .tezst is string
     title 'form'
     !this.initcall = |!this.init()|
 

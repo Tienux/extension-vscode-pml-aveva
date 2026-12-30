@@ -22,3 +22,17 @@ define method .init()
     !this.othermember = 'test'
     !this.m1 = 2
 endmethod
+
+
+--------------------------------------------------------------------------------------
+--
+-- Method:      .othermeethod
+--
+-- Description: TODO
+--
+--------------------------------------------------------------------------------------
+define method .othermeethod() is array
+    !this
+endmethod
+
+is  

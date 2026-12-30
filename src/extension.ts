@@ -102,11 +102,13 @@ export function activate(context: vscode.ExtensionContext) {
     collection,
     // '.' and '!' are the characters that open the suggestion list by themselves
     vscode.languages.registerCompletionItemProvider('pml', {
-      provideCompletionItems(document, position) {
-        return completionsAt(document.getText(), position.line, position.character)
-          .map((s, i) => toItem(s, i, document, position));
+      provideCompletionItems(document, position, _token, context) {
+        const suggestions = completionsAt(document.getText(), position.line, position.character);
+        // a space only opens the list when types are expected (after "is")
+        if (context.triggerCharacter === ' ' && suggestions.some(s => s.kind !== 'type')) return [];
+        return suggestions.map((s, i) => toItem(s, i, document, position));
       }
-    }, '.', '!'),
+    }, '.', '!', ' '),
     vscode.languages.registerCodeActionsProvider('pml', new PmlQuickFixProvider(), {
       providedCodeActionKinds: PmlQuickFixProvider.providedCodeActionKinds
     }),
