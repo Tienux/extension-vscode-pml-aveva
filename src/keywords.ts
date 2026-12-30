@@ -3,7 +3,7 @@
 
 export interface Keyword {
   word: string;
-  kind: 'keyword' | 'operator';
+  kind: 'keyword' | 'operator' | 'type';
   detail: string; // short description shown next to the suggestion
 }
 
@@ -40,10 +40,12 @@ export const KEYWORDS: Keyword[] = [
   { word: 'or',  kind: 'operator', detail: 'Logical OR' },
   { word: 'not', kind: 'operator', detail: 'Logical NOT' },
 
-  //var types
-  { word: 'boolean', kind: 'keyword', detail: 'Boolean variable type' },
-  { word: 'real', kind: 'keyword', detail: 'Real variable type' },
-  { word: 'string', kind: 'keyword', detail: 'String variable type' },
-  { word: 'array', kind: 'keyword', detail: 'Array variable type' },
-  { word: 'dbref', kind: 'keyword', detail: 'Database reference variable type' },
 ];
+
+export const TYPES: Keyword[] = [
+  { word: 'boolean', kind: 'type', detail: 'Boolean variable type' },
+  { word: 'real', kind: 'type', detail: 'Real variable type' },
+  { word: 'string', kind: 'type', detail: 'String variable type' },
+  { word: 'array', kind: 'type', detail: 'Array variable type' },
+  { word: 'dbref', kind: 'type', detail: 'Database reference variable type' },
+]

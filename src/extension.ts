@@ -1,7 +1,8 @@
 import * as vscode from 'vscode';
 import { analyze } from './analyzer';
+import { checkVariables } from './symbol';
 import { templateFor } from './templates';
-import { KEYWORDS } from './keywords';
+import { completionsAt, Suggestion, SuggestionKind } from './completion';
 import { PmlQuickFixProvider } from './quickfix';
 
 // overcommented file because i was learning the API
@@ -9,7 +10,7 @@ import { PmlQuickFixProvider } from './quickfix';
 
 const TIMEBETWEENKEYSTROKES = 300; // ms
 
-// activate is called when the extension is activated, it sets up the diagnostics and new file template features
+// activate is called when the extension is activated, it sets up the diagnostics, the new file template and the suggestions
 export function activate(context: vscode.ExtensionContext) {
   const collection = vscode.languages.createDiagnosticCollection('pml');
   const timers = new Map<string, NodeJS.Timeout>();
@@ -22,16 +23,18 @@ export function activate(context: vscode.ExtensionContext) {
     const enabled = vscode.workspace.getConfiguration('pml').get<boolean>('diagnostics.enable', true);
     if (!enabled) { collection.delete(doc.uri); return; }
 
-    // get the text of the document and call analyze from analyzer.ts to get the problems
-    const diagnostics = analyze(doc.getText()).map(p => {
-      // Create a vscode.Diagnostic object for each problem, diagnostic contains the range of the problem, the message, and the severity (Error)
+    // get the text of the document and collect the problems: blocks (analyzer.ts) and variables (symbol.ts)
+    const text = doc.getText();
+    const diagnostics = [...analyze(text), ...checkVariables(text)].map(p => {
+      // Create a vscode.Diagnostic object for each problem, diagnostic contains the range of the problem, the message, and the severity
       const d = new vscode.Diagnostic(
         new vscode.Range(p.line, p.startCol, p.line, p.endCol),
         p.message,
-        vscode.DiagnosticSeverity.Error
+        p.warning ? vscode.DiagnosticSeverity.Warning : vscode.DiagnosticSeverity.Error
       );
       // Label shown next to the message ("pml"), also searchable in the Problems panel
       d.source = 'pml';
+      if (p.unused) d.tags = [vscode.DiagnosticTag.Unnecessary];
       return d;
     });
     // Store array into the collection for this document's URI
@@ -62,27 +65,57 @@ export function activate(context: vscode.ExtensionContext) {
     }
   };
 
-  // ---- Keyword suggestions ---------------------------------------------------
-  // Closing keywords, branches and operators are always suggested, even if the word
-  // does not appear yet in the file.
-  const keywordItems = KEYWORDS.map(k => {
-    const kind = k.kind === 'operator' ? vscode.CompletionItemKind.Operator : vscode.CompletionItemKind.Keyword;
-    const item = new vscode.CompletionItem(k.word, kind);
-    item.detail = k.detail;
+  // ---- Suggestions -----------------------------------------------------------
+  // completion.ts decides what to suggest (keywords, types, variables, members...).
+  // Here we only turn its plain suggestions into VS Code completion items.
+  const KINDS: Record<SuggestionKind, vscode.CompletionItemKind> = {
+    keyword: vscode.CompletionItemKind.Keyword,
+    operator: vscode.CompletionItemKind.Operator,
+    type: vscode.CompletionItemKind.Class,
+    variable: vscode.CompletionItemKind.Variable,
+    member: vscode.CompletionItemKind.Field,
+    gadget: vscode.CompletionItemKind.Property,
+    method: vscode.CompletionItemKind.Method,
+  };
+  const toItem = (s: Suggestion, index: number, document: vscode.TextDocument, position: vscode.Position): vscode.CompletionItem => {
+    const item = new vscode.CompletionItem(s.label, KINDS[s.kind]);
+    item.detail = s.detail;
+    // $0 in "insert" marks where the cursor ends up, so it has to be a snippet
+    if (s.insert) item.insertText = new vscode.SnippetString(s.insert);
+    // By default VS Code only replaces the current word, which does not include the "!"
+    if (s.replaceFrom !== undefined) {
+      const start = new vscode.Position(position.line, s.replaceFrom);
+      const rest = document.lineAt(position.line).text.slice(position.character);
+      const end = position.translate(0, /^\w*/.exec(rest)![0].length);
+      // two ranges so that the user setting "editor.suggest.insertMode" keeps working
+      item.range = { inserting: new vscode.Range(start, position), replacing: new vscode.Range(start, end) };
+    }
+    // keep the order given by completion.ts when several suggestions match equally well
+    item.sortText = String(index).padStart(4, '0');
     return item;
-  });
+  };
 
   // for each open document, call refresh to analyze it and show diagnostics
   vscode.workspace.textDocuments.forEach(refresh);
 
-  // Register the event listeners and the keyword suggestions.
+  // Register the event listeners and the providers.
   // Everything pushed into context.subscriptions is released automatically
   // when the extension is deactivated, which is why deactivate() below can stay empty.
   context.subscriptions.push(
     collection,
-    vscode.languages.registerCompletionItemProvider('pml', { provideCompletionItems: () => keywordItems }),
+    // '.' and '!' are the characters that open the suggestion list by themselves
+    vscode.languages.registerCompletionItemProvider('pml', {
+      provideCompletionItems(document, position, _token, context) {
+        const suggestions = completionsAt(document.getText(), position.line, position.character);
+        // a space only opens the list when types are expected (after "is")
+        if (context.triggerCharacter === ' ' && suggestions.some(s => s.kind !== 'type')) return [];
+        return suggestions.map((s, i) => toItem(s, i, document, position));
+      }
+    }, '.', '!', ' '),
+    vscode.languages.registerCodeActionsProvider('pml', new PmlQuickFixProvider(), {
+      providedCodeActionKinds: PmlQuickFixProvider.providedCodeActionKinds
+    }),
     vscode.workspace.onDidOpenTextDocument(refresh),
-    vscode.languages.registerCodeActionsProvider('pml', new PmlQuickFixProvider(), { providedCodeActionKinds: [vscode.CodeActionKind.QuickFix] }),
     vscode.workspace.onDidChangeTextDocument(e => refreshLater(e.document)),
     vscode.workspace.onDidCloseTextDocument(doc => collection.delete(doc.uri)),
     vscode.workspace.onDidChangeConfiguration(e => {

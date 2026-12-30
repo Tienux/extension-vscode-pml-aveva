@@ -1,14 +1,16 @@
-
-
-!test = 'e'
-
+!!global = 'global'
 --------------------------------------------------------------------------------------
 --
--- Method:      .test
+-- Method:      .mymethod
 --
 -- Description: TODO
 --
 --------------------------------------------------------------------------------------
-define method .test() is 
-    
+define method .mymethod() is boolean
+    !var = !!global
+    !a = 5
+    if (!var eq 'global') then
+        return true
+    endif
+    return true
 endmethod
