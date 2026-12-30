@@ -1,8 +1,8 @@
 import * as vscode from 'vscode';
 import { analyze } from './analyzer';
 
-// Offers a Quick Fix (light bulb, Ctrl+.) on the "never closed" errors:
-// it inserts the missing closing keyword.
+// Offers a Quick Fix (light bulb, Ctrl+.) on the errors that have one:
+// missing closing keyword, incomplete "if", "then" without "if".
 export class PmlQuickFixProvider implements vscode.CodeActionProvider {
   static readonly providedCodeActionKinds = [vscode.CodeActionKind.QuickFix];
 
@@ -25,18 +25,18 @@ export class PmlQuickFixProvider implements vscode.CodeActionProvider {
         p.line === diagnostic.range.start.line &&
         p.startCol === diagnostic.range.start.character &&
         p.message === diagnostic.message);
-      const fix = problem?.fix;
-      if (!fix) continue;
-
-      const action = new vscode.CodeAction(fix.title, vscode.CodeActionKind.QuickFix);
-      action.diagnostics = [diagnostic];
-      action.isPreferred = true;
-      action.edit = new vscode.WorkspaceEdit();
-      // Insert a new line at the end of the line "afterLine"
-      const endOfLine = document.lineAt(fix.afterLine).range.end;
-      action.edit.insert(document.uri, endOfLine, eol + fix.text);
-      actions.push(action);
+      (problem?.fixes ?? []).forEach((fix, index) => {
+        const action = new vscode.CodeAction(fix.title, vscode.CodeActionKind.QuickFix);
+        action.diagnostics = [diagnostic];
+        action.isPreferred = index === 0;
+        action.edit = new vscode.WorkspaceEdit();
+        for (const e of fix.edits) {
+          action.edit.replace(document.uri, new vscode.Range(e.line, e.startCol, e.line, e.endCol), e.text.replace(/\n/g, eol));
+        }
+        actions.push(action);
+      });
     }
+
     return actions;
   }
 }

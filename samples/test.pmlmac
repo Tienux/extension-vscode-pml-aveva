@@ -14,6 +14,6 @@ define method .mymethod() is boolean
     if (!var eq 'global') then
         return true
     endif
-    !
+    
     return true
 endmethod

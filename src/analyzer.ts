@@ -1,10 +1,16 @@
 // Structure analysis of a PML file: which blocks are opened and closed.
 // This file does NOT depend on VS Code: it takes text and returns a list of problems.
 
+export interface Edit {
+  line: number;     // line number, starting at 0
+  startCol: number; // the text between startCol and endCol is replaced (equal columns = insertion)
+  endCol: number;
+  text: string;     // '\n' starts a new line
+}
+
 export interface Fix {
-  title: string;      // label shown in the Quick Fix menu
-  afterLine: number;  // the new line is inserted after this line (starting at 0)
-  text: string;       // content of the new line: indentation + keyword
+  title: string;    // label shown in the Quick Fix menu
+  edits: Edit[];
 }
 
 
@@ -13,7 +19,7 @@ export interface Problem {
   startCol: number;  // column where the underline starts
   endCol: number;    // column where the underline ends
   message: string; // description
-  fix?: Fix;        // optional fix to offer in the Quick Fix menu
+  fixes?: Fix[];    // optional fixes to offer in the Quick Fix menu, the preferred one first
 }
 
 export interface Statement { line: number; endLine: number; startCol: number; endCol: number; text: string; }
@@ -47,7 +53,23 @@ const CLOSERS: Record<string, Kind[]> = {
 // These blocks cannot be nested in another one: a new 'define' means everything still open is abandoned
 const TOP_LEVEL: Kind[] = ['object', 'method', 'function', 'form'];
 
-interface Entry { kind: Kind; line: number; startCol: number; endCol: number; }
+interface Entry {
+  kind: Kind; line: number; startCol: number; endCol: number;
+  // Set on an 'if' that is already reported as incomplete: it still matches its 'endif',
+  // and if it has none, the 'endif' is added to its fix instead of reporting a second error.
+  incomplete?: Fix;
+}
+
+// "(…)" alone, or followed by and/or: a condition with no command after it
+function isBareCondition(rest: string): boolean {
+  if (!rest.startsWith('(')) return false;
+  let depth = 0;
+  for (let i = 0; i < rest.length; i++) {
+    if (rest[i] === '(') depth++;
+    else if (rest[i] === ')' && --depth === 0) return /^\s*((and|or)\b.*)?$/i.test(rest.slice(i + 1));
+  }
+  return true; // parenthesis never closed
+}
 // ---------------------------------------------------------------------------
 // Step 1: blank out comments and strings (replaced by spaces,
 // so that the columns stay correct).
@@ -132,12 +154,14 @@ export function analyze(text: string): Problem[] {
     // statement that was read before the problem was detected.
     const unclosed = (e: Entry, before: string, afterLine: number) => {
       const { open, close } = INFO[e.kind];
+      const insert = { line: afterLine, startCol: sourceLines[afterLine].length, endCol: sourceLines[afterLine].length, text: '\n' + indentOf(e.line) + close };
+      if (e.incomplete) { e.incomplete.edits.push(insert); return; }
       // Only the innermost open block gets a fix: once it is fixed, the next one becomes the innermost.
-      const isInnermost = e === stack[stack.length - 1];
+      const isInnermost = e === [...stack].reverse().find(x => !x.incomplete);
       problems.push({
         line: e.line, startCol: e.startCol, endCol: e.endCol,
         message: `'${open}' is never closed: '${close}' is missing ${before}`,
-        fix: isInnermost ? { title: `Insert '${close}'`, afterLine, text: indentOf(e.line) + close } : undefined,
+        fixes: isInnermost ? [{ title: `Insert '${close}'`, edits: [insert] }] : undefined,
       });
     };
   // Helper function to find the last index of a kind in the stack
@@ -146,9 +170,26 @@ export function analyze(text: string): Problem[] {
     return -1;
   };
    let lastEnd = -1;
-  for (const st of toStatements(stripCode(text))) {
+  const code = stripCode(text);
+  for (const st of toStatements(code)) {
     const prevEndLine = lastEnd;
     lastEnd = st.endLine;
+    const endOfCode = code[st.endLine].trimEnd().length; // where the statement ends, before any comment
+
+    // --- 'then' without 'if' ----------------------------------------------
+    // (a statement starting with '$' can be a message, its words are not code)
+    if (/(^|[\s)])then$/i.test(st.text) && !/^(\$|(else)?if\b)/i.test(st.text)) {
+      const startCol = endOfCode - 'then'.length;
+      const remove: Fix = { title: "Remove 'then'", edits: [{ line: st.endLine, startCol, endCol: endOfCode, text: '' }] };
+      const fixes = [remove];
+      if (st.text.startsWith('(')) {
+        const addIf: Fix = { title: "Add 'if'", edits: [{ line: st.line, startCol: st.startCol, endCol: st.startCol, text: 'if ' }] };
+        fixes.unshift(addIf);
+        stack.push({ kind: 'if', line: st.line, startCol: st.startCol, endCol: st.endCol, incomplete: addIf });
+      }
+      problems.push({ line: st.endLine, startCol, endCol: endOfCode, message: "'then' without a matching 'if'", fixes });
+      continue;
+    }
     const m = /^([a-z]+)\b\s*(.*)$/i.exec(st.text);
     if (!m) continue;
     const word = m[1].toLowerCase();
@@ -167,6 +208,22 @@ export function analyze(text: string): Problem[] {
       if (/^\./.test(rest)) opened = 'frame';
     } else if (word === 'if') {
       if (/\bthen\b/i.test(rest)) opened = 'if'; // "if (…) golabel /X" does not open a block
+      else if (rest === '' || isBareCondition(rest)) {
+        const added = rest === '' ? ' () then' : ' then';
+        const complete: Fix = {
+          title: rest === '' ? "Complete the 'if' block" : "Add 'then'",
+          edits: [{ line: st.endLine, startCol: endOfCode, endCol: endOfCode, text: added }],
+        };
+        const fixes = [complete];
+        if (rest === '') fixes.push({ title: "Remove 'if'", edits: [{ line: st.line, startCol: st.startCol, endCol: wordEnd, text: '' }] });
+        problems.push({
+          line: st.line, startCol: st.startCol, endCol: st.line === st.endLine ? endOfCode : st.endCol,
+          message: rest === '' ? "Incomplete 'if': a condition and 'then' are missing" : "'then' is missing after the condition of 'if'",
+          fixes,
+        });
+        stack.push({ kind: 'if', line: st.line, startCol: st.startCol, endCol: st.endCol, incomplete: complete });
+        continue;
+      }
     } else if (word === 'do') {
       opened = 'do';
     } else if (word === 'handle') {
@@ -211,6 +268,14 @@ export function analyze(text: string): Problem[] {
       } else {
         for (let k = stack.length - 1; k > idx; k--) unclosed(stack[k], `before '${word}' ${where}`, prevEndLine);
         stack.length = idx + 1;
+      }
+      if (word === 'elseif' && !/\bthen\b/i.test(rest) && (rest === '' || isBareCondition(rest))) {
+        const added = rest === '' ? ' () then' : ' then';
+        problems.push({
+          line: st.line, startCol: st.startCol, endCol: wordEnd,
+          message: "'then' is missing after the condition of 'elseif'",
+          fixes: [{ title: "Add 'then'", edits: [{ line: st.endLine, startCol: endOfCode, endCol: endOfCode, text: added }] }],
+        });
       }
       continue;
     }
