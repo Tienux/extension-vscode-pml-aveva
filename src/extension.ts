@@ -1,6 +1,7 @@
 import * as vscode from 'vscode';
 import { analyze } from './analyzer';
 import { checkVariables } from './symbol';
+import { symbolAt, Location } from './navigation';
 import { templateFor } from './templates';
 import { completionsAt, Suggestion, SuggestionKind } from './completion';
 import { PmlQuickFixProvider } from './quickfix';
@@ -9,6 +10,8 @@ import { PmlQuickFixProvider } from './quickfix';
 // Don't mind the comments
 
 const TIMEBETWEENKEYSTROKES = 300; // ms
+
+const toRange = (l: Location) => new vscode.Range(l.line, l.startCol, l.line, l.endCol);
 
 // activate is called when the extension is activated, it sets up the diagnostics, the new file template and the suggestions
 export function activate(context: vscode.ExtensionContext) {
@@ -112,6 +115,27 @@ export function activate(context: vscode.ExtensionContext) {
         return suggestions.map((s, i) => toItem(s, i, document, position));
       }
     }, '.', '!', ' '),
+    // Go to definition (Ctrl+click), references (Shift+F12) and highlights
+    vscode.languages.registerDefinitionProvider('pml', {
+      provideDefinition(document, position) {
+        const def = symbolAt(document.getText(), position.line, position.character)?.definition;
+        return def && new vscode.Location(document.uri, toRange(def));
+      }
+    }),
+    vscode.languages.registerReferenceProvider('pml', {
+      provideReferences(document, position, context) {
+        const found = symbolAt(document.getText(), position.line, position.character);
+        return found?.references
+          .filter(r => context.includeDeclaration || r !== found.definition)
+          .map(r => new vscode.Location(document.uri, toRange(r)));
+      }
+    }),
+    vscode.languages.registerDocumentHighlightProvider('pml', {
+      provideDocumentHighlights(document, position) {
+        return symbolAt(document.getText(), position.line, position.character)?.references
+          .map(r => new vscode.DocumentHighlight(toRange(r)));
+      }
+    }),
     vscode.languages.registerCodeActionsProvider('pml', new PmlQuickFixProvider(), {
       providedCodeActionKinds: PmlQuickFixProvider.providedCodeActionKinds
     }),
