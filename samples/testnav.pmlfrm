@@ -1,0 +1,23 @@
+setup form !!testnav dialog
+    title 'Navigation'
+    !this.initcall = |!this.init()|
+    member .count is real
+    button .apply |Apply| callback '!this.apply()'
+exit
+
+define method .init()
+    !this.count = 0
+    !value = !this.count
+    !this.apply.active = true
+    !!testnavHelper(!value)
+endmethod
+
+define method .apply()
+    !value = !!testnav.count
+    !this.init()
+    $p $!value
+endmethod
+
+define function !!testnavHelper(!value is real)
+    $p $!value
+endfunction
